@@ -1,49 +1,149 @@
-# CityPulse: Member 1 and Member 2
+# CityPulse: Real-Time Mobility Data Engineering
 
-This repository implements the first two member guides for the real-time
-mobility assignment:
+CityPulse is a real-time mobility data engineering project that simulates data ingestion, stream processing, warehouse refinement, payment reconciliation, data quality validation, analytics, and governance.
 
-- **Member 1:** deterministic synthetic data, checksum-tracked raw landing,
-  event contracts, quarantine, and replay-safe local streaming simulation.
-- **Member 2:** idempotent event refinement, deterministic trip lifecycle,
-  five-minute demand windows, and controlled date-range backfill.
+The project uses Python and DuckDB for local execution. Google Cloud services are documented as a target architecture; no GCP resources are deployed.
 
-The runnable implementation uses Python and DuckDB locally. Cloud Storage,
-Pub/Sub, Dataflow/Beam, BigQuery, and IAM are design references only; no GCP
-resources are deployed. Input data is synthetic.
+## Team Responsibilities
 
-## Run on Windows
+### Member 1 – Data Generation and Ingestion
+- Deterministic synthetic data generation.
+- Checksum-tracked raw data landing.
+- Event contracts and schema validation.
+- Quarantine and replay-safe ingestion.
+- Duplicate detection.
 
-From the repository folder:
+### Member 2 – Data Transformation and Warehouse
+- Idempotent event refinement.
+- Trip lifecycle reconstruction.
+- Five-minute demand aggregation.
+- Controlled date-range backfill.
+- Refined warehouse tables.
+
+### Member 3 – Reconciliation, Quality and Analytics
+- Payment reconciliation: PAID, PARTIAL, OVERPAID and UNPAID.
+- Critical data quality checks.
+- Quality gate to block trusted marts when critical checks fail.
+- Ten analytical CSV reports.
+- Governance and cost optimization documentation.
+- Six failure-recovery drills.
+
+## Technology Stack
+
+- Python
+- DuckDB
+- SQL
+- CSV and JSON
+- Git and GitHub
+
+## Project Structure
+
+```text
+CityPulse/
+├── member1/
+│   ├── generate.py
+│   └── ingest.py
+├── member2/
+│   ├── demo_flag.py
+│   └── warehouse.py
+├── member3/
+│   ├── publish.py
+│   └── drills.py
+├── docs/
+│   ├── results.md
+│   └── governance.md
+├── data/
+│   ├── source/
+│   ├── outputs/
+│   └── citypulse.duckdb
+├── common.py
+├── requirements.txt
+└── README.md
+```
+
+## Setup and Execution
+
+Run these commands from the repository folder in PowerShell:
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-python member1\generate.py
-python member1\ingest.py
-python member2\warehouse.py
 ```
 
-Run `python member1\ingest.py` a second time to verify source files are
-skipped and event IDs are not inserted again. Inspect `quarantine`,
-`manifest`, `run_audit`, `ref_trip`, and `ref_demand_5min` in
-`data\citypulse.duckdb` using DuckDB.
+### Execute the baseline pipeline
 
-To demonstrate lifecycle validation and backfill, run
-`python member2\demo_flag.py`. It temporarily removes a STARTED event from the
-refined table, shows the resulting quality flag, restores it from raw events
-for 2026-12-01 through 2026-12-10, and rebuilds lifecycle state. Regenerate and
-reingest if you want to reset the local data from scratch.
+```powershell
+python member1/generate.py
+python member1/ingest.py
+python member2/warehouse.py
+python member3/publish.py
+```
 
-Expected baseline with the default generator: 25,000 trips, 118,991 status
-events, and 50,251 GPS messages (including 200 duplicates, 50 invalid
-coordinates, and one malformed message). The warehouse should contain
-118,991 refined status events and 25,000 reconstructed trips.
+### Run failure-recovery drills
 
-## Member documents
+```powershell
+python member3/drills.py
+```
 
-- [Data contracts and landing](docs/contracts.md)
-- [IAM design](docs/iam.md)
-- [Refined model](docs/model.md)
-- [BigQuery design SQL](docs/bigquery.sql)
+The drills test duplicate replay, out-of-order events, late GPS events, poison messages, transaction rollback and orphan-payment quality-gate blocking.
+
+After running the drills, restore the clean baseline by regenerating and executing the pipeline:
+
+```powershell
+Remove-Item -Recurse -Force data
+python member1/generate.py
+python member1/ingest.py
+python member2/warehouse.py
+python member3/publish.py
+```
+
+## Payment Reconciliation Results
+
+| Payment status | Count |
+|---|---:|
+| PAID | 20,074 |
+| PARTIAL | 779 |
+| OVERPAID | 434 |
+| UNPAID | 697 |
+
+## Data Quality Gate
+
+The baseline quality gate passed all critical checks:
+
+- Orphan payments: 0
+- Duplicate payments: 0
+- Trip count gap: 0
+- Duplicate trips: 0
+
+## Analytics Outputs
+
+Member 3 generates ten analytical CSV reports:
+
+1. Demand by five-minute window.
+2. Wait and trip duration.
+3. Vehicle utilisation.
+4. Cancellation analysis.
+5. Driver shift performance.
+6. Revenue analysis.
+7. Late-event analysis.
+8. Service incident analysis.
+9. Demand and supply imbalance.
+10. Pipeline scorecard.
+
+All reports are generated under `data/outputs/`.
+
+## Documentation
+
+- [Analytics Results](docs/results.md)
+- [Governance and Cost Optimization](docs/governance.md)
+- [Data Contracts and Landing](docs/contracts.md)
+- [IAM Design](docs/iam.md)
+- [Refined Data Model](docs/model.md)
+- [BigQuery Design SQL](docs/bigquery.sql)
+
+## Cloud Architecture Note
+
+Cloud Storage, Pub/Sub, Dataflow/Beam, BigQuery, and IAM are documented as target GCP services. The current implementation is a local Python and DuckDB simulation.
+
+Input data is synthetic and intended for demonstrating data engineering concepts.
